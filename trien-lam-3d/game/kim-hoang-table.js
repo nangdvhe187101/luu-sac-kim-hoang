@@ -1664,7 +1664,61 @@ export async function createKimHoangStation({
     ictx.putImageData(out, 0, 0);
   }
 
+  // Gộp cập nhật texture tờ giấy: tối đa 1 lần mỗi khung hình, chỉ ghép lại vùng vừa thay đổi
+  let pendingSheetRect = null;
+  let pendingSheetFull = false;
+  let sheetFlushQueued = false;
+  function scheduleSheetUpdate(rect) {
+    if (!rect) pendingSheetFull = true;
+    else if (!pendingSheetRect) pendingSheetRect = rect.slice();
+    else {
+      const r = pendingSheetRect;
+      const x2 = Math.max(r[0] + r[2], rect[0] + rect[2]);
+      const y2 = Math.max(r[1] + r[3], rect[1] + rect[3]);
+      r[0] = Math.min(r[0], rect[0]);
+      r[1] = Math.min(r[1], rect[1]);
+      r[2] = x2 - r[0];
+      r[3] = y2 - r[1];
+    }
+    if (sheetFlushQueued) return;
+    sheetFlushQueued = true;
+    requestAnimationFrame(flushSheetUpdate);
+  }
+  function flushSheetUpdate() {
+    sheetFlushQueued = false;
+    const full = pendingSheetFull;
+    const r = pendingSheetRect;
+    pendingSheetFull = false;
+    pendingSheetRect = null;
+    if (full || !r) {
+      updateSheetBotTexture();
+      return;
+    }
+    const [x, y, w, h] = r;
+    if (w <= 0 || h <= 0) return;
+    sbot.save();
+    sbot.setTransform(1, 0, 0, 1, 0, 0);
+    sbot.translate(SPW, SPH);
+    sbot.scale(-1, -1);
+    sbot.clearRect(OFX + x, OFY + y, w, h);
+    sbot.drawImage(sheetBase, OFX + x, OFY + y, w, h, OFX + x, OFY + y, w, h);
+    sbot.drawImage(color, x, y, w, h, OFX + x, OFY + y, w, h);
+    sbot.drawImage(ink, x, y, w, h, OFX + x, OFY + y, w, h);
+    sbot.restore();
+    sheetBotTex.needsUpdate = true;
+  }
+  // Khung chữ nhật (đã kẹp trong tờ 600x800) bao quanh một nét từ a tới b
+  function segRect(a, b, pad) {
+    const x = Math.max(0, Math.floor(Math.min(a.x, b.x) - pad));
+    const y = Math.max(0, Math.floor(Math.min(a.y, b.y) - pad));
+    const x2 = Math.min(W, Math.ceil(Math.max(a.x, b.x) + pad));
+    const y2 = Math.min(H, Math.ceil(Math.max(a.y, b.y) + pad));
+    return [x, y, Math.max(0, x2 - x), Math.max(0, y2 - y)];
+  }
+
   function updateSheetBotTexture() {
+    pendingSheetFull = false;
+    pendingSheetRect = null;
     sbot.setTransform(1, 0, 0, 1, 0, 0);
     sbot.clearRect(0, 0, SPW, SPH);
     sbot.save();
@@ -1769,6 +1823,7 @@ export async function createKimHoangStation({
     const gap =
       sample && sample.regionGap != null ? sample.regionGap : sample && sample.regionImg ? 0 : DEFAULT_REGION_GAP;
     regionMap = new Int32Array(N);
+    regionMaskCache.clear();
     const ink = new Uint8Array(N);
     for (let i = 0; i < N; i++) if (d[i * 4 + 3] > 90) ink[i] = 1;
     if (gap > 0) {
@@ -1899,7 +1954,17 @@ export async function createKimHoangStation({
     return 0;
   }
 
+  const regionMaskCache = new Map();
   function regionMaskFor(label) {
+    const cached = regionMaskCache.get(label);
+    if (cached) return cached;
+    const m = buildRegionMask(label);
+    regionMaskCache.set(label, m);
+    if (regionMaskCache.size > 24) regionMaskCache.delete(regionMaskCache.keys().next().value);
+    return m;
+  }
+
+  function buildRegionMask(label) {
     const m = mk();
     const x = m.getContext('2d');
     const img = x.createImageData(W, H);
@@ -1954,20 +2019,20 @@ export async function createKimHoangStation({
     ctx.restore();
   }
 
-  function applyLocked() {
-    const m = stroke.mtx;
-    m.save();
-    m.globalCompositeOperation = 'copy';
-    m.drawImage(stroke.tmp, 0, 0);
-    m.globalCompositeOperation = 'destination-in';
-    m.drawImage(stroke.mask, 0, 0);
-    m.restore();
-    cctx.save();
-    cctx.globalCompositeOperation = 'copy';
-    cctx.drawImage(stroke.snap, 0, 0);
-    cctx.globalCompositeOperation = 'source-over';
-    cctx.drawImage(stroke.mtmp, 0, 0);
-    cctx.restore();
+  // Tô gọn trong nét: vẽ nét cọ lên một ô tạm nhỏ quanh nét, cắt theo vùng rồi dán lên tranh.
+  // (Phép chồng màu source-over có tính kết hợp nên kết quả như vẽ cả nét rồi mới cắt,
+  //  nhưng không phải sao chép cả tờ 600x800 mỗi lần nhích cọ.)
+  function paintLockedSeg(a, b) {
+    const [x, y, w, h] = segRect(a, b, brush + 4);
+    if (w <= 0 || h <= 0) return;
+    const sc = mk(w, h);
+    const sx = sc.getContext('2d');
+    sx.translate(-x, -y);
+    bristle(sx, a, b, paintColor, brush);
+    sx.setTransform(1, 0, 0, 1, 0, 0);
+    sx.globalCompositeOperation = 'destination-in';
+    sx.drawImage(stroke.mask, x, y, w, h, 0, 0, w, h);
+    cctx.drawImage(sc, x, y);
   }
 
   function paintSeg(a, b) {
@@ -1986,8 +2051,7 @@ export async function createKimHoangStation({
       return;
     }
     if (stroke) {
-      bristle(stroke.tctx, a, b, paintColor, brush);
-      applyLocked();
+      paintLockedSeg(a, b);
       return;
     }
     bristle(cctx, a, b, paintColor, brush);
@@ -1996,17 +2060,8 @@ export async function createKimHoangStation({
   function beginLocked(p) {
     const l = labelAt(p.x, p.y);
     if (!l) return false;
-    const snap = pushUndo();
-    const tmp = mk();
-    const mtmp = mk();
-    stroke = {
-      snap,
-      tmp,
-      mtmp,
-      tctx: tmp.getContext('2d'),
-      mtx: mtmp.getContext('2d'),
-      mask: regionMaskFor(l)
-    };
+    pushUndo();
+    stroke = { mask: regionMaskFor(l) };
     addRecent(paintColor);
     return true;
   }
@@ -2047,20 +2102,20 @@ export async function createKimHoangStation({
       cctx.arc(p.x, p.y, brush / 2, 0, Math.PI * 2);
       cctx.fill();
       cctx.restore();
-      updateSheetBotTexture(true);
+      scheduleSheetUpdate(segRect(p, p, brush + 4));
       return;
     }
     if (lockInk) {
       if (beginLocked(p)) {
         paintSeg(p, { x: p.x + 0.01, y: p.y });
-        updateSheetBotTexture(true);
+        scheduleSheetUpdate(segRect(p, p, brush + 4));
       }
       return;
     }
     pushUndo();
     addRecent(paintColor);
     paintSeg(p, { x: p.x + 0.01, y: p.y });
-    updateSheetBotTexture(true);
+    scheduleSheetUpdate(segRect(p, p, brush + 4));
   }
 
   function moveColor(p) {
@@ -2076,8 +2131,8 @@ export async function createKimHoangStation({
       cctx.lineTo(p.x, p.y);
       cctx.stroke();
       cctx.restore();
+      scheduleSheetUpdate(segRect(ptr.last, p, brush + 4));
       ptr.last = p;
-      updateSheetBotTexture(true);
       return;
     }
     if (tool === 'brush' && lockInk && !stroke) {
@@ -2087,8 +2142,8 @@ export async function createKimHoangStation({
       }
     }
     paintSeg(ptr.last, p);
+    scheduleSheetUpdate(segRect(ptr.last, p, brush + 4));
     ptr.last = p;
-    updateSheetBotTexture(true);
   }
 
   function drawToolCursor(vctx) {
@@ -2177,6 +2232,7 @@ export async function createKimHoangStation({
   const brushCursorEl = $('kh-brush-cursor');
   const brushCursorCtx = brushCursorEl ? brushCursorEl.getContext('2d') : null;
 
+  let lastBrushCursorKey = '';
   function update2DBrushCursor(clientX, clientY, visible) {
     if (!brushCursorEl || !brushCursorCtx) return;
     if (!visible || !isSeated || step !== 'color') {
@@ -2185,6 +2241,11 @@ export async function createKimHoangStation({
     }
     brushCursorEl.classList.remove('hidden');
     brushCursorEl.style.transform = `translate3d(${clientX - 24}px, ${clientY - 24}px, 0)`;
+
+    // Chỉ vẽ lại hình con trỏ khi đổi công cụ / cỡ cọ / màu (vẽ bóng mờ mỗi lần nhích chuột rất tốn)
+    const cursorKey = tool + '|' + brush + '|' + paintColor;
+    if (cursorKey === lastBrushCursorKey) return;
+    lastBrushCursorKey = cursorKey;
 
     const c = brushCursorCtx;
     c.clearRect(0, 0, 120, 120);
@@ -2290,6 +2351,7 @@ export async function createKimHoangStation({
   }
 
   function addRecent(hex) {
+    if (recent[0] === hex) return;
     const i = recent.indexOf(hex);
     if (i >= 0) recent.splice(i, 1);
     recent.unshift(hex);
