@@ -2885,18 +2885,40 @@ export async function createKimHoangStation({
 
   if (sigClearBtn) sigClearBtn.onclick = clearSignature;
 
+  // Chỉ chọn một cách: ký tay HOẶC gõ tên. Đổi cách thì xoá cách cũ.
+  const sigModeDraw = $('sig-mode-draw');
+  const sigModeName = $('sig-mode-name');
+  const sigHint = $('sig-hint');
+  let sigMode = 'draw';
+  function setSigMode(mode) {
+    if (mode === sigMode) return;
+    sigMode = mode;
+    clearSignature();
+    const isDraw = mode === 'draw';
+    if (sigPad) sigPad.classList.toggle('hidden', !isDraw);
+    if (sigNameInput) sigNameInput.classList.toggle('hidden', isDraw);
+    if (sigModeDraw) { sigModeDraw.classList.toggle('active', isDraw); sigModeDraw.setAttribute('aria-selected', String(isDraw)); }
+    if (sigModeName) { sigModeName.classList.toggle('active', !isDraw); sigModeName.setAttribute('aria-selected', String(!isDraw)); }
+    if (sigHint) sigHint.textContent = isDraw ? 'Ký tay trực tiếp (chuột / cảm ứng)' : 'Tên sẽ hiện ở góc dưới bên phải tranh';
+    if (sigClearBtn) sigClearBtn.textContent = isDraw ? 'Xoá chữ ký' : 'Xoá tên';
+    if (!isDraw && sigNameInput) setTimeout(() => sigNameInput.focus(), 0);
+  }
+  if (sigModeDraw) sigModeDraw.onclick = () => setSigMode('draw');
+  if (sigModeName) sigModeName.onclick = () => setSigMode('name');
+
   function drawSignatureOverlay(x) {
     // Góc dưới bên phải tranh:
     // - Không ký gì: dấu triện đỏ nhỏ (印) sát góc
     // - Có tên gõ và/hoặc chữ ký vẽ tay: thay hẳn dấu triện (tên sát góc, chữ ký vẽ tay nằm trên tên)
-    const sigName = sigNameInput ? sigNameInput.value.trim() : '';
+    const sigName = sigMode === 'name' && sigNameInput ? sigNameInput.value.trim() : '';
+    const useStroke = sigMode === 'draw' && hasSigStroke;
     x.save();
     const padRight = Math.round(W * 0.045);
     const padBottom = Math.round(H * 0.04);
     const rightX = W - padRight;
     let cursorY = H - padBottom;
 
-    if (!hasSigStroke && !sigName) {
+    if (!useStroke && !sigName) {
       const sealSize = Math.max(22, Math.round(W * 0.042));
       const sealX = rightX - sealSize;
       const sealY = cursorY - sealSize;
@@ -2926,7 +2948,7 @@ export async function createKimHoangStation({
       cursorY -= fontSize + 6;
     }
 
-    if (hasSigStroke && sigPad) {
+    if (useStroke && sigPad) {
       const drawW = Math.round(W * 0.22);
       const drawH = Math.round(drawW * (sigPad.height / sigPad.width));
       x.drawImage(sigPad, rightX - drawW, cursorY - drawH, drawW, drawH);
