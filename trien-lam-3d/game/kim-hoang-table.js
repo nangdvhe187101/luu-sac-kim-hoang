@@ -417,10 +417,10 @@ export async function createKimHoangStation({
     loadImage(`${basePath}/kim-hoang-assets/roosterFace.webp`),
     loadImage(`${basePath}/kim-hoang-assets/cuoihoImg.png?v=van2`),
     loadImage(`${basePath}/kim-hoang-assets/haiduaImg.png?v=van6`),
-    loadImage(`${basePath}/kim-hoang-assets/cuoiphuongImg.png`),
+    loadImage(`${basePath}/kim-hoang-assets/cuoiphuongImg.png?v=van2`),
     loadImage(`${basePath}/kim-hoang-assets/lonImg.png?v=van5`),
     loadImage(`${basePath}/kim-hoang-assets/meoImg.png`),
-    loadImage(`${basePath}/kim-hoang-assets/dauvatImg.png`),
+    loadImage(`${basePath}/kim-hoang-assets/dauvatImg.png?v=van2`),
     loadImage(`${basePath}/kim-hoang-assets/trauImg.png`)
   ]);
 
