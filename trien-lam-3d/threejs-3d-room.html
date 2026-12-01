@@ -23,7 +23,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2" />
   <link rel="stylesheet" href="fonts.css" />
-  <link rel="stylesheet" href="game/kim-hoang-ui.css?v=kim_hoang_v44" />
+  <link rel="stylesheet" href="game/kim-hoang-ui.css?v=kim_hoang_v45" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -1229,11 +1229,11 @@
     </section>
     <section id="p-done" class="hidden">
       <h2>Bức tranh của bạn đã hoàn thành!</h2>
-      <p>Chọn ký tay hoặc gõ tên (chỉ một cách) để lưu dấu ấn ở góc dưới bên phải tranh. Nếu để trống, tranh sẽ có dấu triện đỏ.</p>
+      <p>Chọn ký tay hoặc chữ ký tự động (chỉ một cách) để lưu dấu ấn ở góc dưới bên phải tranh. Nếu để trống, tranh sẽ có dấu triện đỏ.</p>
       <div class="kh-sig-box">
         <div class="kh-sig-tabs" role="tablist">
           <button type="button" class="kh-sig-tab active" id="sig-mode-draw" role="tab" aria-selected="true">Ký tay</button>
-          <button type="button" class="kh-sig-tab" id="sig-mode-name" role="tab" aria-selected="false">Gõ tên</button>
+          <button type="button" class="kh-sig-tab" id="sig-mode-name" role="tab" aria-selected="false">Chữ ký tự động</button>
         </div>
         <div class="kh-sig-head">
           <span id="sig-hint">Ký tay trực tiếp (chuột / cảm ứng)</span>
@@ -1241,6 +1241,7 @@
         </div>
         <canvas id="sig-pad" class="kh-sig-pad" width="480" height="140" title="Ký tay trực tiếp vào ô này"></canvas>
         <input type="text" id="sig-name" class="kh-sig-input hidden" maxlength="32" placeholder="Nhập tên của bạn" autocomplete="off" />
+        <canvas id="sig-auto-preview" class="kh-sig-pad kh-sig-preview hidden" width="480" height="140" aria-label="Xem trước chữ ký tự động"></canvas>
       </div>
       <div class="kh-row">
         <button type="button" class="kh-btn primary" id="save">Lưu ảnh PNG</button>
@@ -1306,7 +1307,7 @@
     import * as THREE from 'three';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-    import { createKimHoangStation } from './game/kim-hoang-table.js?v=sig_one_1';
+    import { createKimHoangStation } from './game/kim-hoang-table.js?v=sig_auto_1';
     import {
       MOSAIC_FONT,
       GALLERY_URLS,

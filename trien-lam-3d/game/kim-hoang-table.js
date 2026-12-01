@@ -2881,11 +2881,30 @@ export async function createKimHoangStation({
     hasSigStroke = false;
     if (sigCtx && sigPad) sigCtx.clearRect(0, 0, sigPad.width, sigPad.height);
     if (sigNameInput) sigNameInput.value = '';
+    if (typeof renderAutoPreview === 'function') renderAutoPreview();
   }
 
   if (sigClearBtn) sigClearBtn.onclick = clearSignature;
 
   // Chỉ chọn một cách: ký tay HOẶC gõ tên. Đổi cách thì xoá cách cũ.
+  const sigAutoPreview = $('sig-auto-preview');
+  function renderAutoPreview() {
+    if (!sigAutoPreview) return;
+    const px = sigAutoPreview.getContext('2d');
+    px.clearRect(0, 0, sigAutoPreview.width, sigAutoPreview.height);
+    const name = sigNameInput ? sigNameInput.value.trim() : '';
+    px.save();
+    if (!name) {
+      px.fillStyle = 'rgba(42, 18, 10, 0.35)';
+      px.font = '22px Montserrat, sans-serif';
+      px.textAlign = 'center';
+      px.textBaseline = 'middle';
+      px.fillText('Chữ ký sẽ hiện ở đây', sigAutoPreview.width / 2, sigAutoPreview.height / 2);
+    } else {
+      drawAutoSignature(px, name, sigAutoPreview.width - 28, 88, sigAutoPreview.width - 56, 64);
+    }
+    px.restore();
+  }
   const sigModeDraw = $('sig-mode-draw');
   const sigModeName = $('sig-mode-name');
   const sigHint = $('sig-hint');
@@ -2899,12 +2918,62 @@ export async function createKimHoangStation({
     if (sigNameInput) sigNameInput.classList.toggle('hidden', isDraw);
     if (sigModeDraw) { sigModeDraw.classList.toggle('active', isDraw); sigModeDraw.setAttribute('aria-selected', String(isDraw)); }
     if (sigModeName) { sigModeName.classList.toggle('active', !isDraw); sigModeName.setAttribute('aria-selected', String(!isDraw)); }
-    if (sigHint) sigHint.textContent = isDraw ? 'Ký tay trực tiếp (chuột / cảm ứng)' : 'Tên sẽ hiện ở góc dưới bên phải tranh';
+    if (sigAutoPreview) sigAutoPreview.classList.toggle('hidden', isDraw);
+    if (!isDraw) { ensureAutoSigFont().then(renderAutoPreview); renderAutoPreview(); }
+    if (sigHint) sigHint.textContent = isDraw ? 'Ký tay trực tiếp (chuột / cảm ứng)' : 'Chữ ký theo font Lưu Sắc Kim Hoàng';
     if (sigClearBtn) sigClearBtn.textContent = isDraw ? 'Xoá chữ ký' : 'Xoá tên';
     if (!isDraw && sigNameInput) setTimeout(() => sigNameInput.focus(), 0);
   }
   if (sigModeDraw) sigModeDraw.onclick = () => setSigMode('draw');
+  if (sigNameInput) sigNameInput.addEventListener('input', () => {
+    ensureAutoSigFont(sigNameInput.value).then(renderAutoPreview);
+    renderAutoPreview();
+  });
   if (sigModeName) sigModeName.onclick = () => setSigMode('name');
+
+  // Chữ ký tự động: tên viết bằng font Lưu Sắc Kim Hoàng (DFVN-Bropella) + nét gạch uốn lượn bên dưới
+  const AUTO_SIG_FONT = '"DFVN-Bropella", "DFVN Bropella", Georgia, serif';
+  let autoSigFontReady = false;
+  function ensureAutoSigFont(text) {
+    if (autoSigFontReady || !document.fonts || !document.fonts.load) return Promise.resolve();
+    return document.fonts.load('48px "DFVN-Bropella"', text || 'Lưu Sắc Kim Hoàng')
+      .then(() => { autoSigFontReady = true; })
+      .catch(() => {});
+  }
+  // Vẽ chữ ký, căn phải tại rightX, chân chữ tại baseY; trả về chiều cao đã dùng
+  function drawAutoSignature(x, name, rightX, baseY, maxW, fontPx) {
+    let size = fontPx;
+    x.font = `${size}px ${AUTO_SIG_FONT}`;
+    let w = x.measureText(name).width;
+    if (w > maxW) {
+      size = Math.max(10, Math.floor(size * (maxW / w)));
+      x.font = `${size}px ${AUTO_SIG_FONT}`;
+      w = x.measureText(name).width;
+    }
+    const leftX = rightX - w;
+    x.textAlign = 'left';
+    x.textBaseline = 'alphabetic';
+    // viền sáng mờ cho nổi trên nền tranh
+    x.lineJoin = 'round';
+    x.strokeStyle = 'rgba(255, 242, 214, 0.55)';
+    x.lineWidth = Math.max(2, size * 0.09);
+    x.strokeText(name, leftX, baseY);
+    x.fillStyle = '#2a120a';
+    x.fillText(name, leftX, baseY);
+    // nét gạch uốn lượn dưới tên
+    const sy = baseY + size * 0.22;
+    x.beginPath();
+    x.moveTo(leftX - size * 0.1, sy + size * 0.06);
+    x.bezierCurveTo(leftX + w * 0.3, sy - size * 0.1, leftX + w * 0.7, sy + size * 0.18, rightX + size * 0.12, sy - size * 0.08);
+    x.lineCap = 'round';
+    x.strokeStyle = 'rgba(255, 242, 214, 0.55)';
+    x.lineWidth = Math.max(2, size * 0.085);
+    x.stroke();
+    x.strokeStyle = '#2a120a';
+    x.lineWidth = Math.max(1.2, size * 0.045);
+    x.stroke();
+    return size * 1.35;
+  }
 
   function drawSignatureOverlay(x) {
     // Góc dưới bên phải tranh:
@@ -2937,15 +3006,9 @@ export async function createKimHoangStation({
     }
 
     if (sigName) {
-      const fontSize = Math.max(18, Math.round(W * 0.032));
-      x.font = `italic 700 ${fontSize}px "Playfair Display", Georgia, serif`;
-      x.textAlign = 'right';
-      x.textBaseline = 'alphabetic';
-      x.fillStyle = 'rgba(255, 240, 210, 0.45)';
-      x.fillText(sigName, rightX + 1, cursorY - 4 + 1);
-      x.fillStyle = '#1b110c';
-      x.fillText(sigName, rightX, cursorY - 4);
-      cursorY -= fontSize + 6;
+      const fontSize = Math.max(22, Math.round(W * 0.05));
+      const used = drawAutoSignature(x, sigName, rightX, cursorY - Math.round(fontSize * 0.3), Math.round(W * 0.42), fontSize);
+      cursorY -= used;
     }
 
     if (useStroke && sigPad) {

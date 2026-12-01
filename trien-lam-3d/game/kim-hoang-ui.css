@@ -673,6 +673,11 @@ dialog::backdrop {
   gap: 8px;
 }
 
+.kh-sig-preview {
+  cursor: default;
+  border-style: solid;
+}
+
 .kh-sig-tabs {
   display: flex;
   gap: 6px;
