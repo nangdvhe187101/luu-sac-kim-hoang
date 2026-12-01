@@ -422,8 +422,8 @@ export async function createKimHoangStation({
     loadImage(`${basePath}/kim-hoang-assets/lonImg.png?v=van5`),
     loadImage(`${basePath}/kim-hoang-assets/meoImg.png`),
     loadImage(`${basePath}/kim-hoang-assets/dauvatImg.png?v=van2`),
-    loadImage(`${basePath}/kim-hoang-assets/rongImg.png?v=van2`),
-    loadImage(`${basePath}/kim-hoang-assets/cachepImg.png?v=van2`)
+    loadImage(`${basePath}/kim-hoang-assets/rongImg.png?v=van3`),
+    loadImage(`${basePath}/kim-hoang-assets/cachepImg.png?v=van3`)
   ]);
 
   const samples = [
