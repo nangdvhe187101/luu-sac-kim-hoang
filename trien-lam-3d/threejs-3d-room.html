@@ -1312,7 +1312,7 @@
       createFadeArtMaterial,
       createMosaicRotator,
       hangSharedPainting
-    } from './kim-hoang-museum-showcase.js?v=kim_hoang_v44';
+    } from './kim-hoang-museum-showcase.js?v=kim_hoang_v45';
 
     // =========================================================================
     // 1. Loading Manager & Progress Tracking (100% Preload & Shader Warmup)
@@ -2734,7 +2734,7 @@
               const rotY = theta + Math.PI; // Inward normal towards center & West doorway
 
               const slotIndex = mosaicSlots.length;
-              const initUrl = GALLERY_URLS[slotIndex % GALLERY_URLS.length];
+              const initUrl = GALLERY_URLS[Math.floor(Math.random() * GALLERY_URLS.length)];
 
               const frameMesh = new THREE.Mesh(frameGeo, normalFrameMat);
               frameMesh.position.set(wx, wy, wz);

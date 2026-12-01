@@ -274,59 +274,85 @@ export async function hangSharedPainting(outCanvas, sigName = '') {
  * Every ~2.6s, picks 3–4 tiles, fades opacity 1 -> 0, swaps to next R2/gallery painting, fades 0 -> 1.
  */
 export function createMosaicRotator(mosaicSlots, maxAnisotropy = 4) {
+  // Ưu tiên tranh mọi người đã treo lên kho chung; ô còn trống lấy ngẫu nhiên từ 49 tranh có sẵn.
   let timer = 0;
-  let poolCursor = 0;
   const activeFades = [];
+  const galleryItems = GALLERY_URLS.map((u) => ({ url: u, sigName: '', isUser: false }));
+  // Máy yếu: giới hạn số tranh của mọi người hiện cùng lúc để không tốn bộ nhớ
+  const userCap = IS_LOW_MEM_DEVICE ? Math.min(60, mosaicSlots.length) : mosaicSlots.length;
 
-  function getRotationPool() {
-    const userItems = getCombinedUserPaintings();
-    if (userItems.length >= 6) {
-      return userItems;
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const shuffle = (arr) => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
     }
-    const galleryItems = GALLERY_URLS.map((u) => ({ url: u, sigName: '', isUser: false }));
-    return [...userItems, ...galleryItems];
+    return arr;
+  };
+  const slotIsUser = (sl) => (sl._fading ? Boolean(sl._pendingIsUser) : Boolean(sl.isUser));
+  function shownUrls() {
+    const set = new Set();
+    for (const sl of mosaicSlots) set.add(sl._fading && sl._pendingUrl ? sl._pendingUrl : sl.currentUrl);
+    return set;
+  }
+  function countUserSlots() {
+    let n = 0;
+    for (const sl of mosaicSlots) if (slotIsUser(sl)) n++;
+    return n;
+  }
+
+  function startSwap(slot, item) {
+    if (!slot || !item || slot._fading || item.url === slot.currentUrl) return false;
+    slot._fading = true;
+    slot._pendingUrl = item.url;
+    slot._pendingIsUser = Boolean(item.isUser);
+    getSharedTexture(item.url, maxAnisotropy, (tex) => {
+      if (!tex) {
+        slot._fading = false;
+        slot._pendingUrl = null;
+        return;
+      }
+      activeFades.push({ slot, nextItem: item, nextTex: tex, phase: 'out', t: 0, durOut: 0.75, durIn: 0.75 });
+    });
+    return true;
+  }
+
+  // Đưa ngay mọi tranh của mọi người chưa có trên chữ vào các ô đang là tranh có sẵn
+  function placeUserPaintings() {
+    const users = getCombinedUserPaintings();
+    if (!users.length) return;
+    const shown = shownUrls();
+    const missing = shuffle(users.filter((u) => !shown.has(u.url)));
+    if (!missing.length) return;
+    const room = Math.max(0, userCap - countUserSlots());
+    const free = shuffle(mosaicSlots.filter((sl) => !sl._fading && !sl.isFeatured && !slotIsUser(sl)));
+    const n = Math.min(missing.length, free.length, room);
+    for (let i = 0; i < n; i++) startSwap(free[i], missing[i]);
   }
 
   function triggerBatch() {
     if (!mosaicSlots.length) return;
-    const pool = getRotationPool();
-    if (pool.length <= 1) return;
-
+    const users = getCombinedUserPaintings();
+    const shown = shownUrls();
     const batchCount = Math.min(4, Math.max(2, Math.floor(mosaicSlots.length / 30)));
     for (let b = 0; b < batchCount; b++) {
-      // Pick a random non-featured, non-currently-fading slot
+      const idle = mosaicSlots.filter((sl) => !sl._fading && !sl.isFeatured);
+      const userSlots = idle.filter((sl) => sl.isUser);
+      const gallerySlots = idle.filter((sl) => !sl.isUser);
+      const unseenUsers = users.filter((u) => !shown.has(u.url));
       let slot = null;
-      for (let tries = 0; tries < 10; tries++) {
-        const idx = Math.floor(Math.random() * mosaicSlots.length);
-        const cand = mosaicSlots[idx];
-        if (cand && !cand.isFeatured && !cand._fading) {
-          slot = cand;
-          break;
-        }
+      let item = null;
+      if (unseenUsers.length && (b % 2 === 0 || !gallerySlots.length)) {
+        // Còn tranh của mọi người chưa lên chữ: thay vào ô tranh có sẵn, hoặc xoay vòng nếu đã đầy
+        slot = gallerySlots.length && countUserSlots() < userCap ? pick(gallerySlots) : pick(userSlots);
+        item = pick(unseenUsers);
+      } else if (gallerySlots.length) {
+        // Ô tranh có sẵn: đổi ngẫu nhiên sang bức khác trong 49 tranh
+        slot = pick(gallerySlots);
+        const pool = galleryItems.filter((g) => !shown.has(g.url));
+        item = pick(pool.length ? pool : galleryItems);
       }
-      if (!slot) continue;
-
-      const nextItem = pool[poolCursor % pool.length];
-      poolCursor = (poolCursor + 1) % pool.length;
-      if (!nextItem || nextItem.url === slot.currentUrl) continue;
-
-      slot._fading = true;
-      // Preload texture before starting fade-out so swap is instant with zero hitch
-      getSharedTexture(nextItem.url, maxAnisotropy, (tex) => {
-        if (!tex) {
-          slot._fading = false;
-          return;
-        }
-        activeFades.push({
-          slot,
-          nextItem,
-          nextTex: tex,
-          phase: 'out',
-          t: 0,
-          durOut: 0.75,
-          durIn: 0.75
-        });
-      });
+      if (startSwap(slot, item)) shown.add(item.url);
     }
   }
 
@@ -351,6 +377,7 @@ export function createMosaicRotator(mosaicSlots, maxAnisotropy = 4) {
           f.slot.currentUrl = f.nextItem.url;
           f.slot.sigName = f.nextItem.sigName || '';
           f.slot.isUser = Boolean(f.nextItem.isUser);
+          f.slot._pendingUrl = null;
           f.phase = 'in';
           f.t = 0;
         }
@@ -365,6 +392,10 @@ export function createMosaicRotator(mosaicSlots, maxAnisotropy = 4) {
       }
     }
   }
+
+  // Khi có tranh mới (vừa treo, hoặc tải danh sách mới mỗi 30 giây) thì đưa lên chữ ngay
+  registerMosaicRefresh(placeUserPaintings);
+  placeUserPaintings();
 
   return { update };
 }
