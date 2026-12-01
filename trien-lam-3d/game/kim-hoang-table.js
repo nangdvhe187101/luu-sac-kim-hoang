@@ -412,13 +412,13 @@ export async function createKimHoangStation({
     trauImg
   ] = await Promise.all([
     loadImage(`${basePath}/kim-hoang-assets/horseImg.png?v=van2`),
-    loadImage(`${basePath}/kim-hoang-assets/roosterImg.png`),
+    loadImage(`${basePath}/kim-hoang-assets/roosterImg.png?v=van2`),
     loadImage(`${basePath}/kim-hoang-assets/roosterReg.png`),
     loadImage(`${basePath}/kim-hoang-assets/roosterFace.webp`),
     loadImage(`${basePath}/kim-hoang-assets/cuoihoImg.png?v=van2`),
     loadImage(`${basePath}/kim-hoang-assets/haiduaImg.png?v=van6`),
     loadImage(`${basePath}/kim-hoang-assets/cuoiphuongImg.png`),
-    loadImage(`${basePath}/kim-hoang-assets/lonImg.png?v=van2`),
+    loadImage(`${basePath}/kim-hoang-assets/lonImg.png?v=van3`),
     loadImage(`${basePath}/kim-hoang-assets/meoImg.png`),
     loadImage(`${basePath}/kim-hoang-assets/dauvatImg.png`),
     loadImage(`${basePath}/kim-hoang-assets/trauImg.png`)
@@ -430,8 +430,6 @@ export async function createKimHoangStation({
       id: 'ga',
       name: 'Gà',
       img: roosterImg,
-      regionImg: roosterReg,
-      face: roosterFace,
       block: `${basePath}/kim-hoang-assets/roosterPhoto.jpg`
     },
     { id: 'cuoiho', name: 'Tiên đồng cưỡi hổ', img: cuoihoImg, block: `${basePath}/kim-hoang-assets/cuoihoPhoto.jpg` },
