@@ -411,7 +411,7 @@ export async function createKimHoangStation({
     dauvatImg,
     trauImg
   ] = await Promise.all([
-    loadImage(`${basePath}/kim-hoang-assets/horseImg.png`),
+    loadImage(`${basePath}/kim-hoang-assets/horseImg.png?v=van2`),
     loadImage(`${basePath}/kim-hoang-assets/roosterImg.png`),
     loadImage(`${basePath}/kim-hoang-assets/roosterReg.png`),
     loadImage(`${basePath}/kim-hoang-assets/roosterFace.webp`),
