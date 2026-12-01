@@ -2886,28 +2886,33 @@ export async function createKimHoangStation({
   if (sigClearBtn) sigClearBtn.onclick = clearSignature;
 
   function drawSignatureOverlay(x) {
+    // Góc dưới bên phải tranh:
+    // - Không ký gì: dấu triện đỏ nhỏ (印) sát góc
+    // - Có tên gõ và/hoặc chữ ký vẽ tay: thay hẳn dấu triện (tên sát góc, chữ ký vẽ tay nằm trên tên)
     const sigName = sigNameInput ? sigNameInput.value.trim() : '';
-    if (!hasSigStroke && !sigName) return;
-
     x.save();
     const padRight = Math.round(W * 0.045);
     const padBottom = Math.round(H * 0.04);
+    const rightX = W - padRight;
     let cursorY = H - padBottom;
 
-    // Traditional small red artist seal stamp (ấn triện) at bottom-right
-    const sealSize = Math.max(22, Math.round(W * 0.042));
-    const sealX = W - padRight - sealSize;
-    const sealY = cursorY - sealSize;
-    x.fillStyle = 'rgba(168, 28, 18, 0.9)';
-    x.fillRect(sealX, sealY, sealSize, sealSize);
-    x.strokeStyle = '#f5d790';
-    x.lineWidth = 1.5;
-    x.strokeRect(sealX + 2, sealY + 2, sealSize - 4, sealSize - 4);
-    x.fillStyle = '#f9e7be';
-    x.font = `700 ${Math.round(sealSize * 0.52)}px Georgia, serif`;
-    x.textAlign = 'center';
-    x.textBaseline = 'middle';
-    x.fillText('印', sealX + sealSize / 2, sealY + sealSize / 2 + 1);
+    if (!hasSigStroke && !sigName) {
+      const sealSize = Math.max(22, Math.round(W * 0.042));
+      const sealX = rightX - sealSize;
+      const sealY = cursorY - sealSize;
+      x.fillStyle = 'rgba(168, 28, 18, 0.9)';
+      x.fillRect(sealX, sealY, sealSize, sealSize);
+      x.strokeStyle = '#f5d790';
+      x.lineWidth = 1.5;
+      x.strokeRect(sealX + 2, sealY + 2, sealSize - 4, sealSize - 4);
+      x.fillStyle = '#f9e7be';
+      x.font = `700 ${Math.round(sealSize * 0.52)}px Georgia, serif`;
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.fillText('印', sealX + sealSize / 2, sealY + sealSize / 2 + 1);
+      x.restore();
+      return;
+    }
 
     if (sigName) {
       const fontSize = Math.max(18, Math.round(W * 0.032));
@@ -2915,18 +2920,16 @@ export async function createKimHoangStation({
       x.textAlign = 'right';
       x.textBaseline = 'alphabetic';
       x.fillStyle = 'rgba(255, 240, 210, 0.45)';
-      x.fillText(sigName, sealX - 10 + 1, cursorY - 4 + 1);
+      x.fillText(sigName, rightX + 1, cursorY - 4 + 1);
       x.fillStyle = '#1b110c';
-      x.fillText(sigName, sealX - 10, cursorY - 4);
+      x.fillText(sigName, rightX, cursorY - 4);
       cursorY -= fontSize + 6;
     }
 
     if (hasSigStroke && sigPad) {
       const drawW = Math.round(W * 0.22);
       const drawH = Math.round(drawW * (sigPad.height / sigPad.width));
-      const drawX = (sigName ? sealX - 10 : sealX - 8) - drawW;
-      const drawY = cursorY - drawH;
-      x.drawImage(sigPad, drawX, drawY, drawW, drawH);
+      x.drawImage(sigPad, rightX - drawW, cursorY - drawH, drawW, drawH);
     }
     x.restore();
   }
