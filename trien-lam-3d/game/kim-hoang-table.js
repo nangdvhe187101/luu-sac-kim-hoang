@@ -409,8 +409,7 @@ export async function createKimHoangStation({
     lonImg,
     meoImg,
     dauvatImg,
-    rongImg,
-    cachepImg
+    rongImg
   ] = await Promise.all([
     loadImage(`${basePath}/kim-hoang-assets/horseImg.png?v=van2`),
     loadImage(`${basePath}/kim-hoang-assets/roosterImg.png?v=van2`),
@@ -422,8 +421,7 @@ export async function createKimHoangStation({
     loadImage(`${basePath}/kim-hoang-assets/lonImg.png?v=van5`),
     loadImage(`${basePath}/kim-hoang-assets/meoImg.png`),
     loadImage(`${basePath}/kim-hoang-assets/dauvatImg.png?v=van2`),
-    loadImage(`${basePath}/kim-hoang-assets/rongImg.png?v=van3`),
-    loadImage(`${basePath}/kim-hoang-assets/cachepImg.png?v=van4`)
+    loadImage(`${basePath}/kim-hoang-assets/rongImg.png?v=van3`)
   ]);
 
   const samples = [
@@ -440,8 +438,7 @@ export async function createKimHoangStation({
     { id: 'lon', name: 'Lợn Kim Hoàng', img: lonImg, block: `${basePath}/kim-hoang-assets/lonPhoto.jpg` },
     { id: 'meo', name: 'Mèo & Bướm', img: meoImg, block: `${basePath}/kim-hoang-assets/meoPhoto.jpg` },
     { id: 'dauvat', name: 'Đấu vật', img: dauvatImg, block: `${basePath}/kim-hoang-assets/dauvatPhoto.jpg` },
-    { id: 'rong', name: 'Rồng', img: rongImg },
-    { id: 'cachep', name: 'Cá chép hóa rồng', img: cachepImg }
+    { id: 'rong', name: 'Rồng', img: rongImg }
   ];
 
   function drawSample(ctx, s) {
