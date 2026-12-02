@@ -1402,7 +1402,6 @@ function initGuestbook() {
 
   if (form) {
     const nameInput = document.getElementById('guest-name');
-    const emailInput = document.getElementById('guest-email');
     const wishInput = document.getElementById('guest-wish');
     const submitBtn = document.getElementById('guestbook-submit-btn');
     let lastSentAt = 0;
@@ -1410,16 +1409,10 @@ function initGuestbook() {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = nameInput ? nameInput.value.trim().slice(0, 80) : '';
-      const email = emailInput ? emailInput.value.trim().slice(0, 120) : '';
       const wish = wishInput ? wishInput.value.trim().slice(0, 500) : '';
 
-      if (!name || !email || !wish) {
-        showToast(isEn ? 'Please fill in your name, email and message.' : 'Vui lòng điền đầy đủ họ tên, email và lời chúc.', false);
-        return;
-      }
-
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        showToast(isEn ? 'Please enter a valid email address.' : 'Vui lòng nhập địa chỉ email hợp lệ.', false);
+      if (!name || !wish) {
+        showToast(isEn ? 'Please fill in your name and message.' : 'Vui lòng điền đầy đủ họ tên và lời chúc.', false);
         return;
       }
 
@@ -1444,7 +1437,7 @@ function initGuestbook() {
         const res = await fetch(SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ token: SCRIPT_TOKEN, name, email, wish }),
+          body: JSON.stringify({ token: SCRIPT_TOKEN, name, email: '', wish }),
           redirect: 'follow',
         });
         const data = await res.json().catch(() => ({}));
