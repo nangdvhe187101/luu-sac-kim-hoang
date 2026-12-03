@@ -1552,6 +1552,42 @@ export async function createKimHoangStation({
     return null;
   }
 
+  let stepToastEl = null;
+  let stepToastTimer = null;
+  function stepWarn(msg) {
+    if (!stepToastEl) {
+      stepToastEl = document.createElement("div");
+      stepToastEl.className = "kh-step-warn";
+      stepToastEl.setAttribute("role", "alert");
+      stepToastEl.style.cssText =
+        "position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:9999;max-width:min(88vw,420px);" +
+        "background:rgba(40,14,8,.94);color:#ffe6b3;border:1px solid #e9b949;border-radius:10px;" +
+        "padding:10px 16px;font:600 14px/1.45 Montserrat,Arial,sans-serif;text-align:center;" +
+        "box-shadow:0 6px 24px rgba(0,0,0,.45);pointer-events:none;transition:opacity .25s;opacity:0";
+      document.body.appendChild(stepToastEl);
+    }
+    stepToastEl.textContent = msg;
+    stepToastEl.style.opacity = "1";
+    clearTimeout(stepToastTimer);
+    stepToastTimer = setTimeout(() => {
+      if (stepToastEl) stepToastEl.style.opacity = "0";
+    }, 2800);
+  }
+
+  function colorCoverage() {
+    const sw = 120;
+    const sh = Math.round((sw * H) / W);
+    const t = document.createElement("canvas");
+    t.width = sw;
+    t.height = sh;
+    const x = t.getContext("2d");
+    x.drawImage(color, 0, 0, sw, sh);
+    const d = x.getImageData(0, 0, sw, sh).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > 30) n++;
+    return n / (sw * sh);
+  }
+
   function showInfo(key) {
     const d = infoData(key);
     if (!d) return;
@@ -1605,7 +1641,7 @@ export async function createKimHoangStation({
   }
 
   async function doPlace() {
-    if (ps !== 'ink' || moving) return;
+    if (ps !== 'ink' || moving || !inkReady) return;
     hideInfo();
     if (held) await putDown();
     ps = 'placing';
@@ -1730,7 +1766,7 @@ export async function createKimHoangStation({
   }
 
   async function doPeel() {
-    if (ps !== 'press' || moving) return;
+    if (ps !== 'press' || moving || !pressReady) return;
     hideInfo();
     if (held) await putDown();
     ps = 'peeling';
@@ -2403,6 +2439,10 @@ export async function createKimHoangStation({
   }
 
   async function enterColor() {
+    if (ps !== 'done') {
+      stepWarn('Hãy in xong tranh (lăn mực, đặt giấy, ép và bóc giấy) rồi mới tô màu.');
+      return;
+    }
     if (held) await putDown();
     hideInfo();
     colorPanX = 0;
@@ -2707,12 +2747,20 @@ export async function createKimHoangStation({
           return;
         }
         if (it === 'paper') {
+          if (ps === 'ink' && !inkReady) {
+            stepWarn(held === 'ink' ? 'Hãy lăn mực phủ kín ván khắc trước, rồi mới đặt giấy.' : 'Bước 1: cầm con lăn mực, lấy mực ở khay và lăn kín ván khắc trước khi đặt giấy.');
+            return;
+          }
           if (ps === 'ink') doPlace();
           else if (ps === 'done') enterColor();
           else showInfo('paper');
           return;
         }
         if (it === 'sheet') {
+          if (ps === 'press' && !pressReady) {
+            stepWarn('Hãy dùng con lăn ép lăn kín mặt giấy để mực thấm đều, rồi mới bóc tranh.');
+            return;
+          }
           if (ps === 'press') doPeel();
           else showInfo('sheet');
           return;
@@ -3025,7 +3073,13 @@ export async function createKimHoangStation({
     drawSignatureOverlay(x);
   }
 
-  $('finish').onclick = () => setStep('done');
+  $('finish').onclick = () => {
+    if (colorCoverage() < 0.04) {
+      stepWarn('Bức tranh chưa được tô màu. Hãy tô màu cho tranh trước khi hoàn thành.');
+      return;
+    }
+    setStep('done');
+  };
   $('backcolor').onclick = () => setStep('color');
   $('cpan-toggle').onclick = () => {
     colorPanMode = !colorPanMode;
