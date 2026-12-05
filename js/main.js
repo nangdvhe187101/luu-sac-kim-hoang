@@ -1546,11 +1546,7 @@ function initGuestbook() {
         const item = payload.data;
         if (item && typeof item === 'object' && item.name && item.wish) {
           rtLoaded = true;
-          const isNew = mergeAndRenderWishes([item], true);
-          const key = wishKey(item.name, item.wish);
-          if (isNew && initialRtReceived && !recentlySentKeys.has(key)) {
-            showToast(isEn ? 'New wish just arrived!' : 'Vừa có lời chúc mới!', true);
-          }
+          mergeAndRenderWishes([item], true);
         }
       };
 
