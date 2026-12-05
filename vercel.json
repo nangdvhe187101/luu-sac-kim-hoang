@@ -26,6 +26,7 @@
     { "source": "/qua-tang-luu-niem", "destination": "/vi/services/souvenirs", "permanent": false },
     { "source": "/qua-luu-niem", "destination": "/vi/services/souvenirs?filter=vat-ly", "permanent": false },
     { "source": "/tranh-sang-tao", "destination": "/vi/services/souvenirs?filter=tranh-sang-tao", "permanent": false },
+    { "source": "/tranh-ve-3d", "destination": "/vi/services/tranh-ve-3d", "permanent": false },
     { "source": "/su-kien", "destination": "/vi/events", "permanent": false },
     { "source": "/events", "destination": "/vi/events", "permanent": false },
     { "source": "/tin-tuc", "destination": "/vi/posts", "permanent": false },
@@ -46,7 +47,7 @@
         { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
-        { "key": "Content-Security-Policy-Report-Only", "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://pub-9b97462424734d4ea99aef65be6faff0.r2.dev https://www.google-analytics.com https://*.google-analytics.com https://*.googletagmanager.com; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob: data: https://script.google.com https://script.googleusercontent.com https://kim-hoang-gallery-api.chibtkhs180128.workers.dev https://pub-9b97462424734d4ea99aef65be6faff0.r2.dev https://unpkg.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" }
+        { "key": "Content-Security-Policy-Report-Only", "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://pub-9b97462424734d4ea99aef65be6faff0.r2.dev https://www.google-analytics.com https://*.google-analytics.com https://*.googletagmanager.com; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob: data: https://script.google.com https://script.googleusercontent.com https://kim-hoang-gallery-api.chibtkhs180128.workers.dev https://pub-9b97462424734d4ea99aef65be6faff0.r2.dev https://luu-sac-kim-hoang-default-rtdb.asia-southeast1.firebasedatabase.app https://unpkg.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" }
       ]
     },
     {

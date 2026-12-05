@@ -197,6 +197,20 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.luusackimhoang.com/vi/services/souvenirs"/>
   </url>
   <url>
+    <loc>https://www.luusackimhoang.com/vi/services/tranh-ve-3d</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://www.luusackimhoang.com/vi/services/tranh-ve-3d"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.luusackimhoang.com/en/services/tranh-ve-3d"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.luusackimhoang.com/vi/services/tranh-ve-3d"/>
+  </url>
+  <url>
+    <loc>https://www.luusackimhoang.com/en/services/tranh-ve-3d</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://www.luusackimhoang.com/vi/services/tranh-ve-3d"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.luusackimhoang.com/en/services/tranh-ve-3d"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.luusackimhoang.com/vi/services/tranh-ve-3d"/>
+  </url>
+  <url>
     <loc>https://www.luusackimhoang.com/vi/events</loc>
     <lastmod>2026-11-21</lastmod>
     <xhtml:link rel="alternate" hreflang="vi" href="https://www.luusackimhoang.com/vi/events"/>

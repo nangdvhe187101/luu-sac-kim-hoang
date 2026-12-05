@@ -1322,11 +1322,12 @@
       shrinkTexture,
       getSharedTexStats,
       whenSharedTexturesIdle,
+      fetchR2Paintings,
       mobileArtUrl,
       createFadeArtMaterial,
       createMosaicRotator,
       hangSharedPainting
-    } from './kim-hoang-museum-showcase.js?v=kim_hoang_v47';
+    } from './kim-hoang-museum-showcase.js?v=kim_hoang_v50';
 
     // =========================================================================
     // 1. Loading Manager & Progress Tracking (100% Preload & Shader Warmup)
@@ -1430,13 +1431,23 @@
     async function preloadEverything() {
       const vi = lang !== 'en';
       const t0 = performance.now();
+
+      updateLoadingProgress(56, vi ? 'Đang tải danh sách tranh cộng đồng...' : 'Loading community paintings...');
+      await Promise.race([
+        fetchR2Paintings(false),
+        new Promise((r) => setTimeout(r, 8000))
+      ]);
+      if (mosaicRotator && typeof mosaicRotator.seedNow === 'function') {
+        mosaicRotator.seedNow();
+      }
+
       let finished = false;
       const tick = setInterval(() => {
         if (finished) return;
         const st = getSharedTexStats();
         const mosaicTotal = st.loaded + st.pending || 1;
-        const frac = 0.75 * (paintingsTotal ? paintingsDone / paintingsTotal : 0) + 0.25 * (st.loaded / mosaicTotal);
-        updateLoadingProgress(Math.min(90, Math.round(55 + frac * 35)), vi ? 'Đang tải tranh triển lãm...' : 'Loading artworks...');
+        const frac = 0.65 * (paintingsTotal ? paintingsDone / paintingsTotal : 0) + 0.35 * (st.loaded / mosaicTotal);
+        updateLoadingProgress(Math.min(90, Math.round(56 + frac * 34)), vi ? 'Đang tải tranh triển lãm...' : 'Loading artworks...');
       }, 150);
 
       const tvReady = new Promise((resolve) => {
@@ -2748,25 +2759,25 @@
               const rotY = theta + Math.PI; // Inward normal towards center & West doorway
 
               const slotIndex = mosaicSlots.length;
-              const initUrl = GALLERY_URLS[Math.floor(Math.random() * GALLERY_URLS.length)];
 
               const frameMesh = new THREE.Mesh(frameGeo, normalFrameMat);
               frameMesh.position.set(wx, wy, wz);
               frameMesh.rotation.y = rotY;
 
               const artR = WALL_MOSAIC_R - 0.008;
-              const artMesh = new THREE.Mesh(artGeo, createFadeArtMaterial(initUrl, maxAnisotropy));
+              const artMesh = new THREE.Mesh(artGeo, createFadeArtMaterial(null, maxAnisotropy));
               artMesh.position.set(Math.sin(theta) * artR, wy, Math.cos(theta) * artR);
               artMesh.rotation.y = rotY;
-              artMesh.userData = { isMosaicPainting: true, slotIndex, url: initUrl };
+              artMesh.userData = { isMosaicPainting: true, slotIndex, url: '' };
 
               mosaicGroup.add(frameMesh, artMesh);
               interactivePaintings.push(artMesh);
               mosaicSlots.push({
                 frameMesh,
                 artMesh,
-                currentUrl: initUrl,
+                currentUrl: null,
                 sigName: '',
+                isUser: false,
                 isFeatured: false,
                 _fading: false
               });

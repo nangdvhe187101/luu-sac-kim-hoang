@@ -56,6 +56,23 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (safePath === '/api/paintings') {
+    fetch('https://kim-hoang-gallery-api.chibtkhs180128.workers.dev/api/paintings', { cache: 'no-store' })
+      .then(async (r) => {
+        const body = await r.text();
+        res.writeHead(r.status, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store'
+        });
+        res.end(body);
+      })
+      .catch((err) => {
+        res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: String((err && err.message) || err) }));
+      });
+    return;
+  }
+
   if (safePath.startsWith('/api/') || safePath === '/api') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ user: null }));
@@ -91,6 +108,7 @@ const server = http.createServer((req, res) => {
     '/qua-tang-luu-niem': '/vi/services/souvenirs/index.html',
     '/qua-luu-niem': '/vi/services/souvenirs/index.html',
     '/tranh-sang-tao': '/vi/services/souvenirs/index.html',
+    '/tranh-ve-3d': '/vi/services/tranh-ve-3d/index.html',
     '/creative-products': '/vi/services/souvenirs/index.html',
     '/su-kien': '/vi/events/index.html',
     '/events': '/vi/events/index.html',

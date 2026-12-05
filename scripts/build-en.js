@@ -78,7 +78,7 @@ const ALIASES = {
   '/gioi-thieu': '/vi/introduction', '/nghe-nhan': '/vi/introduction/nghe-nhan',
   '/doi-tac': '/vi/introduction/doi-tac', '/tham-quan': '/vi/visit', '/tranh': '/vi/visit/tranh',
   '/hanh-trinh': '/vi/visit/hanh-trinh', '/san-pham-sang-tao': '/vi/services', '/san-pham': '/vi/services',
-  '/qua-tang': '/vi/services/souvenirs', '/su-kien': '/vi/events', '/events': '/vi/events',
+  '/qua-tang': '/vi/services/souvenirs', '/tranh-ve-3d': '/vi/services/tranh-ve-3d', '/su-kien': '/vi/events', '/events': '/vi/events',
   '/tin-tuc': '/vi/posts', '/news': '/vi/posts', '/tim-kiem': '/vi/search',
 };
 function toEnHref(href) {

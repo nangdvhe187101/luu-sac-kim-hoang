@@ -1316,6 +1316,7 @@ function initGuestbook() {
 
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzozjBIlShGF93PzOQT12MzwF2GOMXAZ7L2sWMTQJo2JggcRtR1myYlBgducdV5qonGOA/exec';
   const SCRIPT_TOKEN = 'aB3k9XmQ7vP1wZ5rN8tY2uL4';
+  const FIREBASE_DB_URL = 'https://luu-sac-kim-hoang-default-rtdb.asia-southeast1.firebasedatabase.app';
   const isEn = document.documentElement.lang === 'en' || window.location.pathname.startsWith('/en');
 
   function escapeHtml(str) {
@@ -1351,11 +1352,17 @@ function initGuestbook() {
     }, 4000);
   }
 
-  function appendWishToWall(name, wish, isNew = true) {
-    if (!wishesWall) return;
-    const placeholder = wishesWall.querySelector('.guestbook-placeholder');
-    if (placeholder) placeholder.remove();
+  let displayedWishes = [];
+  const recentlySentKeys = new Set();
+  let rtLoaded = false;
+  let sheetLoaded = false;
+  let sheetFailed = false;
 
+  function wishKey(name, wish) {
+    return `${String(name || '').trim().toLowerCase()}::${String(wish || '').trim().toLowerCase()}`;
+  }
+
+  function buildWishEl(name, wish) {
     const wishEl = document.createElement('div');
     wishEl.className = 'guestbook-wish-item';
     wishEl.innerHTML = `
@@ -1365,15 +1372,93 @@ function initGuestbook() {
       </div>
       <p class="guestbook-wish-message" style="word-break:break-word;">“${escapeHtml(wish)}”</p>
     `;
+    return wishEl;
+  }
 
-    if (isNew) {
-      wishesWall.prepend(wishEl);
-      while (wishesWall.children.length > 5) {
-        wishesWall.lastElementChild.remove();
+  function highlightEl(el) {
+    el.style.transition = 'background-color 1.2s ease, box-shadow 1.2s ease';
+    el.style.backgroundColor = 'rgba(230, 198, 112, 0.28)';
+    el.style.boxShadow = '0 0 0 1px rgba(230, 198, 112, 0.65), 0 8px 22px rgba(0, 0, 0, 0.28)';
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        el.style.backgroundColor = '';
+        el.style.boxShadow = '';
+      }, 80);
+    });
+  }
+
+  function mergeAndRenderWishes(incomingItems, highlightNew = false) {
+    if (!wishesWall) return false;
+    const valid = (incomingItems || []).filter((w) => w && w.name && w.wish);
+    let addedAny = false;
+
+    if (highlightNew) {
+      for (const item of valid) {
+        const key = wishKey(item.name, item.wish);
+        if (displayedWishes.some((d) => d.key === key)) continue;
+        const placeholder = wishesWall.querySelector('.guestbook-placeholder');
+        if (placeholder) placeholder.remove();
+        const el = buildWishEl(item.name, item.wish);
+        wishesWall.prepend(el);
+        highlightEl(el);
+        displayedWishes.unshift({
+          name: item.name,
+          wish: item.wish,
+          createdAt: Number(item.createdAt) || Date.now(),
+          key,
+          el,
+        });
+        addedAny = true;
       }
-    } else {
-      wishesWall.appendChild(wishEl);
+      while (displayedWishes.length > 5) {
+        const removed = displayedWishes.pop();
+        if (removed && removed.el && removed.el.parentNode) removed.el.remove();
+      }
+      return addedAny;
     }
+
+    const existingMap = new Map(displayedWishes.map((d) => [d.key, d]));
+    const merged = [...displayedWishes];
+    for (const item of valid) {
+      const key = wishKey(item.name, item.wish);
+      if (existingMap.has(key)) {
+        const cur = existingMap.get(key);
+        if (!cur.createdAt && item.createdAt) cur.createdAt = Number(item.createdAt) || 0;
+        continue;
+      }
+      const entry = {
+        name: item.name,
+        wish: item.wish,
+        createdAt: Number(item.createdAt) || 0,
+        key,
+        el: null,
+      };
+      existingMap.set(key, entry);
+      merged.push(entry);
+      addedAny = true;
+    }
+
+    merged.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    const top5 = merged.slice(0, 5);
+    displayedWishes = top5;
+
+    if (top5.length === 0) {
+      if (sheetLoaded || rtLoaded) {
+        wishesWall.innerHTML = `<div class="guestbook-placeholder">${
+          sheetFailed && !rtLoaded
+            ? (isEn ? 'Could not load wishes at this time. Please try again later.' : 'Không thể tải danh sách lời chúc lúc này. Vui lòng thử lại sau.')
+            : (isEn ? 'No wishes yet. Be the first to leave a message!' : 'Chưa có lời chúc nào. Hãy là người đầu tiên để lại lời chúc!')
+        }</div>`;
+      }
+      return false;
+    }
+
+    wishesWall.innerHTML = '';
+    for (const entry of top5) {
+      if (!entry.el) entry.el = buildWishEl(entry.name, entry.wish);
+      wishesWall.appendChild(entry.el);
+    }
+    return addedAny;
   }
 
   async function loadWishes() {
@@ -1386,18 +1471,118 @@ function initGuestbook() {
       if (!res.ok) throw new Error('Network response not ok');
       const data = await res.json().catch(() => null);
       const list = Array.isArray(data) ? data : (data && Array.isArray(data.wishes) ? data.wishes : []);
-      const valid = list.filter((w) => w && w.name && w.wish).slice(0, 5);
-      wishesWall.innerHTML = '';
-      if (valid.length === 0) {
-        wishesWall.innerHTML = `<div class="guestbook-placeholder">${isEn ? 'No wishes yet. Be the first to leave a message!' : 'Chưa có lời chúc nào. Hãy là người đầu tiên để lại lời chúc!'}</div>`;
+      sheetLoaded = true;
+      sheetFailed = false;
+      mergeAndRenderWishes(list.filter((w) => w && w.name && w.wish).slice(0, 5), false);
+    } catch (e) {
+      sheetLoaded = true;
+      sheetFailed = true;
+      if (displayedWishes.length === 0) {
+        mergeAndRenderWishes([], false);
+      }
+    }
+  }
+
+  let wishesChannel = null;
+  let wishesEs = null;
+  let wishesReconnectTimer = null;
+  let wishesRetryCount = 0;
+  let initialRtReceived = false;
+
+  function startRealtimeWishes() {
+    if (!wishesWall) return;
+
+    if (typeof BroadcastChannel !== 'undefined' && !wishesChannel) {
+      try {
+        wishesChannel = new BroadcastChannel('lskh_wishes_rt');
+        wishesChannel.onmessage = (ev) => {
+          const item = ev && ev.data;
+          if (item && item.name && item.wish) {
+            mergeAndRenderWishes([item], true);
+          }
+        };
+      } catch (_) {}
+    }
+
+    if (typeof EventSource === 'undefined') return;
+
+    const connect = () => {
+      if (wishesEs) {
+        try { wishesEs.close(); } catch (_) {}
+        wishesEs = null;
+      }
+      const sseUrl = `${FIREBASE_DB_URL}/wishes.json?orderBy=%22createdAt%22&limitToLast=5`;
+      let es;
+      try {
+        es = new EventSource(sseUrl);
+      } catch (_) {
         return;
       }
-      valid.forEach((w) => {
-        appendWishToWall(w.name, w.wish, false);
-      });
-    } catch (e) {
-      wishesWall.innerHTML = `<div class="guestbook-placeholder">${isEn ? 'Could not load wishes at this time. Please try again later.' : 'Không thể tải danh sách lời chúc lúc này. Vui lòng thử lại sau.'}</div>`;
-    }
+      wishesEs = es;
+
+      const handleEvent = (e) => {
+        wishesRetryCount = 0;
+        let payload;
+        try { payload = JSON.parse(e.data); } catch (_) { return; }
+        if (!payload || !('data' in payload)) return;
+
+        if (payload.path === '/') {
+          rtLoaded = true;
+          const obj = payload.data;
+          const items = obj && typeof obj === 'object'
+            ? Object.values(obj)
+                .filter((w) => w && typeof w === 'object' && w.name && w.wish)
+                .sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0))
+            : [];
+          if (!initialRtReceived) {
+            initialRtReceived = true;
+            mergeAndRenderWishes([...items].reverse(), false);
+          } else if (items.length) {
+            mergeAndRenderWishes(items, true);
+          }
+          return;
+        }
+
+        const item = payload.data;
+        if (item && typeof item === 'object' && item.name && item.wish) {
+          rtLoaded = true;
+          const isNew = mergeAndRenderWishes([item], true);
+          const key = wishKey(item.name, item.wish);
+          if (isNew && initialRtReceived && !recentlySentKeys.has(key)) {
+            showToast(isEn ? 'New wish just arrived!' : 'Vừa có lời chúc mới!', true);
+          }
+        }
+      };
+
+      es.addEventListener('put', handleEvent);
+      es.addEventListener('patch', handleEvent);
+      es.onerror = () => {
+        try { es.close(); } catch (_) {}
+        if (wishesEs === es) wishesEs = null;
+        if (wishesRetryCount >= 5) return;
+        const delays = [5000, 15000, 30000, 30000, 30000];
+        const delay = delays[Math.min(wishesRetryCount, delays.length - 1)];
+        wishesRetryCount++;
+        clearTimeout(wishesReconnectTimer);
+        wishesReconnectTimer = setTimeout(connect, delay);
+      };
+    };
+
+    connect();
+
+    const cleanup = () => {
+      clearTimeout(wishesReconnectTimer);
+      if (wishesEs) {
+        try { wishesEs.close(); } catch (_) {}
+        wishesEs = null;
+      }
+      if (wishesChannel) {
+        try { wishesChannel.close(); } catch (_) {}
+        wishesChannel = null;
+      }
+    };
+    window.addEventListener('pagehide', cleanup);
+    window.addEventListener('beforeunload', cleanup);
   }
 
   if (form) {
@@ -1437,7 +1622,7 @@ function initGuestbook() {
         const res = await fetch(SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ token: SCRIPT_TOKEN, name, email: '', wish }),
+          body: JSON.stringify({ token: SCRIPT_TOKEN, name, wish }),
           redirect: 'follow',
         });
         const data = await res.json().catch(() => ({}));
@@ -1448,7 +1633,23 @@ function initGuestbook() {
         }
 
         lastSentAt = Date.now();
-        appendWishToWall(name, wish, true);
+        const key = wishKey(name, wish);
+        recentlySentKeys.add(key);
+        setTimeout(() => recentlySentKeys.delete(key), 15000);
+
+        const newItem = { name, wish, createdAt: Date.now() };
+        mergeAndRenderWishes([newItem], true);
+
+        // Phát tín hiệu realtime qua Firebase & BroadcastChannel để mọi máy khác thấy ngay (< 1s)
+        fetch(`${FIREBASE_DB_URL}/wishes.json`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, wish, createdAt: { '.sv': 'timestamp' } }),
+        }).catch(() => {});
+        if (wishesChannel) {
+          try { wishesChannel.postMessage(newItem); } catch (_) {}
+        }
+
         form.reset();
         showToast(isEn ? 'Thank you! Your wish has been saved to the guestbook.' : 'Cảm ơn bạn! Lời chúc đã được lưu vào sổ lưu bút và hiển thị thành công.', true);
       } catch (err) {
@@ -1463,6 +1664,7 @@ function initGuestbook() {
   }
 
   loadWishes();
+  startRealtimeWishes();
 }
 
 /**

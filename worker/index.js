@@ -15,7 +15,6 @@ const MAX_FILE_BYTES = 1024 * 1024;               // 1MB / ảnh (ảnh tranh th
 const MIN_FILE_BYTES = 200;
 const MAX_REQUEST_BYTES = MAX_FILE_BYTES + 64 * 1024;
 const MAX_SIG_LEN = 40;
-const MAX_ITEMS = 150;                            // số ảnh tối đa trả về cho mosaic
 const RATE_MAX = 6;                               // tối đa 6 lần gửi...
 const RATE_WINDOW_MS = 10 * 60 * 1000;            // ...mỗi 10 phút cho mỗi địa chỉ IP
 const LIST_TTL_MS = 10 * 1000;                    // nhớ danh sách 10 giây để đỡ tốn lượt đọc R2
@@ -45,7 +44,7 @@ export default {
         listCache = { at: now, body: JSON.stringify({ items: await listPaintings(env, publicBase) }) };
       }
       return new Response(listCache.body, {
-        headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
+        headers: { ...cors, 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
       });
     }
 
@@ -157,6 +156,11 @@ function sniffImage(b) {
   return null;
 }
 
+function safeDecode(s) {
+  if (!s) return '';
+  try { return decodeURIComponent(s); } catch (_) { return String(s); }
+}
+
 // Làm sạch tên ký: bỏ ký tự điều khiển, thẻ HTML, mọi thứ giống đường link / tên miền
 function cleanName(raw) {
   let s = String(raw || '');
@@ -175,20 +179,19 @@ function cleanName(raw) {
 async function listPaintings(env, publicBase) {
   const all = [];
   let cursor;
-  for (let page = 0; page < 5; page++) {
-    const r = await env.GALLERY_BUCKET.list({ prefix: 'paintings/', limit: 500, cursor, include: ['customMetadata'] });
+  for (let page = 0; page < 50; page++) {
+    const r = await env.GALLERY_BUCKET.list({ prefix: 'paintings/', limit: 1000, cursor, include: ['customMetadata'] });
     all.push(...r.objects);
-    if (!r.truncated) break;
+    if (!r.truncated || !r.cursor) break;
     cursor = r.cursor;
   }
   return all
     .filter((o) => KEY_RE.test(o.key))
     .sort((a, b) => new Date(b.uploaded).getTime() - new Date(a.uploaded).getTime())
-    .slice(0, MAX_ITEMS)
     .map((o) => ({
       id: o.key,
       url: `${publicBase}/${o.key}`,
-      sigName: cleanName(o.customMetadata && o.customMetadata.sigName),   // làm sạch cả dữ liệu cũ
+      sigName: cleanName(o.customMetadata && (o.customMetadata.sigName || safeDecode(o.customMetadata.signame))),   // làm sạch cả dữ liệu cũ và S3 API metadata
       uploadedAt: o.uploaded
     }));
 }
